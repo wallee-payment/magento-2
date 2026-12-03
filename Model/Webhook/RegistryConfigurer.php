@@ -18,6 +18,7 @@ use Wallee\Payment\Model\Webhook\Refund\SuccessfulListener as RefundSuccessfulLi
 use Wallee\Payment\Model\Webhook\Token\UpdateTokenListener;
 use Wallee\Payment\Model\Webhook\TokenVersion\UpdateTokenVersionListener;
 use Wallee\Payment\Model\Webhook\Transaction\AuthorizedListener;
+use Wallee\Payment\Model\Webhook\Transaction\DeclineListener;
 use Wallee\Payment\Model\Webhook\Transaction\FailedListener;
 use Wallee\Payment\Model\Webhook\Transaction\FulfillListener;
 use Wallee\Payment\Model\Webhook\Transaction\VoidedListener;
@@ -66,6 +67,11 @@ class RegistryConfigurer
             WebhookListener::TRANSACTION,
             CoreTransactionState::FAILED->value,
             $this->objectManager->create(FailedListener::class)
+        );
+        $registry->addListener(
+            WebhookListener::TRANSACTION,
+            CoreTransactionState::DECLINE->value,
+            $this->objectManager->create(DeclineListener::class)
         );
         $registry->addListener(
             WebhookListener::TRANSACTION,
