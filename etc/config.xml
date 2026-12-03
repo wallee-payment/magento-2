@@ -26,6 +26,7 @@
 				<fingerprint>1</fingerprint>
 				<enable_available_payment_methods_check>1</enable_available_payment_methods_check>
 				<validate_transaction_on_checkout>0</validate_transaction_on_checkout>
+				<one_click_stored_tokens>0</one_click_stored_tokens>
 			</checkout>
 			<email>
 				<order>1</order>

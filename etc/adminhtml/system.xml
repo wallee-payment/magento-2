@@ -19,7 +19,7 @@
 			<resource>Wallee_Payment::config</resource>
 			<group id="information" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
 				<label>Information</label>
-				<comment><![CDATA[If you need help setting up the wallee extension, check out the <a href="https://plugin-documentation.wallee.com/wallee-payment/magento-2/3.5.3/docs/en/documentation.html" target="_blank">documentation</a>.]]></comment>
+				<comment><![CDATA[If you need help setting up the wallee extension, check out the <a href="https://plugin-documentation.wallee.com/wallee-payment/magento-2/3.5.4/docs/en/documentation.html" target="_blank">documentation</a>.]]></comment>
 				<field id="version" translate="label" type="label" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
 					<label>Module Version</label>
 				</field>
@@ -75,6 +75,13 @@
 					<comment>When enabled, re-checks that the payment transaction is still valid when checkout loads and when the payment method changes.
 						Prevents customers from completing checkout on an expired transaction and being redirected back to the cart at order submission.
 						Note: Enabling this may add a small delay to checkout.
+					</comment>
+					<source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+				</field>
+				<field id="one_click_stored_tokens" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="0">
+					<label>Offer Stored Payment Tokens (One-Click Payment)</label>
+					<comment>When enabled, logged-in customers who already have an active stored token are offered their saved payment methods directly in the payment form, even if the One-Click Payment Mode of the payment method configuration is disabled in the portal.
+						Customers without a stored token are not affected and are never asked to store their payment details.
 					</comment>
 					<source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
 				</field>

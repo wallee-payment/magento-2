@@ -367,8 +367,17 @@ class TransactionService extends AbstractTransactionService
 
         // Personal and company identity live on the context alongside the
         // address for the gateway's mapAddress() to merge into the SDK payload.
-        $context->personalDetails = $this->buildPersonalDetails($order);
-        $context->companyDetails = $this->buildCompanyDetails($order);
+        $context->billingPersonalDetails = $this->buildPersonalDetails($order);
+        $context->billingCompanyDetails = $this->buildCompanyDetails($order);
+
+        // Set both shipping details together: once either is set, the gateway
+        // uses only the shipping pair for the shipping address and never falls
+        // back to the billing name/company. Virtual orders have no shipping
+        // address, so both stay null.
+        if ($order->getShippingAddress()) {
+            $context->shippingPersonalDetails = $this->buildShippingPersonalDetails($order);
+            $context->shippingCompanyDetails = $this->buildShippingCompanyDetails($order);
+        }
 
         $lineItems = $this->lineItemService->convertOrderLineItems($order);
         $context->lineItems = new LineItemCollection(...$lineItems);
@@ -675,6 +684,59 @@ class TransactionService extends AbstractTransactionService
         return new CompanyDetails(
             organizationName: $organizationName,
             salesTaxNumber: $salesTaxNumber,
+        );
+    }
+
+    /**
+     * Builds the shipping recipient's personal identity details from the
+     * order's shipping address (WAL-501325), so a shipping address with a
+     * different person than the billing address keeps its own name.
+     *
+     * @param Order $order
+     * @return PersonalDetails|null
+     */
+    private function buildShippingPersonalDetails(Order $order): ?PersonalDetails
+    {
+        $shippingAddress = $order->getShippingAddress();
+        if (!$shippingAddress) {
+            return null;
+        }
+
+        return new PersonalDetails(
+            dateOfBirth: $this->parseDateOfBirth(
+                $this->getDateOfBirth($order->getCustomerDob(), $order->getCustomerId()),
+            ),
+            emailAddress: $this->getCustomerEmailAddress(
+                $order->getCustomerEmail(),
+                $order->getCustomerId(),
+            ),
+            familyName: $this->helper->removeLinebreaks($shippingAddress->getLastname()),
+            gender: $this->resolveGender($order->getCustomerGender(), $order->getCustomerId()),
+            givenName: $this->helper->removeLinebreaks($shippingAddress->getFirstname()),
+            salutation: $this->helper->removeLinebreaks($shippingAddress->getPrefix()),
+        );
+    }
+
+    /**
+     * Builds the shipping recipient's company identity details from the
+     * order's shipping address (WAL-501325).
+     *
+     * @param Order $order
+     * @return CompanyDetails|null
+     */
+    private function buildShippingCompanyDetails(Order $order): ?CompanyDetails
+    {
+        $shippingAddress = $order->getShippingAddress();
+        if (!$shippingAddress) {
+            return null;
+        }
+
+        return new CompanyDetails(
+            organizationName: $this->helper->removeLinebreaks($shippingAddress->getCompany()),
+            salesTaxNumber: $this->getTaxNumber(
+                $order->getCustomerTaxvat(),
+                $order->getCustomerId(),
+            ),
         );
     }
 

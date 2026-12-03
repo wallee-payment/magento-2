@@ -110,8 +110,12 @@ define([
                 restUrl = '/V1/wallee/checkout/mine/metadata/' + self.getCode();
             }
 
-            // Add dynamic store code to the REST API route if available
-            var storeCode = window.checkoutConfig.storeCode ? '/' + window.checkoutConfig.storeCode : '';
+            // Add the store code to the REST API route, unless BASE_URL already ends with it
+            // (e.g. "Add Store Code to Urls" enabled, or a PWA serving a store-prefixed base).
+            var rawStoreCode = window.checkoutConfig.storeCode || '';
+            var escapedStoreCode = rawStoreCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            var baseUrlHasStoreCode = rawStoreCode && new RegExp('/' + escapedStoreCode + '/?$').test(window.BASE_URL);
+            var storeCode = (rawStoreCode && !baseUrlHasStoreCode) ? '/' + rawStoreCode : '';
             var serviceUrl = window.BASE_URL + 'rest' + storeCode + restUrl;
 
             return storage.get(serviceUrl, true);
