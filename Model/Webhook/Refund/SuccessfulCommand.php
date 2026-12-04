@@ -247,6 +247,9 @@ class SuccessfulCommand extends WebhookCommand
 
         $shippingAmount = 0;
         foreach ($refund->lineItems ?? [] as $item) {
+            if (substr((string) $item->uniqueId, -5) === '__amt') {
+                continue;
+            }
             switch ($item->type) {
                 case CoreLineItem::TYPE_PRODUCT:
                     if ($item->quantity > 0) {
@@ -356,12 +359,14 @@ class SuccessfulCommand extends WebhookCommand
             $creditmemo->setData(CreditmemoInterface::BASE_ADJUSTMENT_POSITIVE, max(-$baseDelta, 0.0));
         }
 
-        // Every credit memo total collector adds its part to the grand total, so the
-        // grand total has to start from zero again or the amounts collected a moment
-        // ago are counted twice.
-        $creditmemo->setGrandTotal(0);
-        $creditmemo->setBaseGrandTotal(0);
-        $creditmemo->collectTotals();
+        $creditmemo->setAdjustment(
+            (float) $creditmemo->getAdjustmentPositive() - (float) $creditmemo->getAdjustmentNegative()
+        );
+        $creditmemo->setBaseAdjustment(
+            (float) $creditmemo->getBaseAdjustmentPositive() - (float) $creditmemo->getBaseAdjustmentNegative()
+        );
+        $creditmemo->setGrandTotal((float) $creditmemo->getGrandTotal() + $creditmemo->getAdjustment());
+        $creditmemo->setBaseGrandTotal((float) $creditmemo->getBaseGrandTotal() + $creditmemo->getBaseAdjustment());
 
         $this->logger->debug('Adjusted the credit memo to the refunded amount.', [
             'orderId' => $order->getIncrementId(),
