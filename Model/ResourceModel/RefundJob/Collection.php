@@ -50,6 +50,19 @@ class Collection extends AbstractCollection
     }
 
     /**
+     * Unserialize the refund context of the loaded refund jobs.
+     *
+     * @return $this
+     */
+    protected function _afterLoad()
+    {
+        foreach ($this->_items as $item) {
+            $this->getResource()->unserializeFields($item);
+        }
+        return parent::_afterLoad();
+    }
+
+    /**
      * Filters the collection by space.
      *
      * @param int $spaceId
