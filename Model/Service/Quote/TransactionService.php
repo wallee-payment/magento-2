@@ -13,15 +13,12 @@ namespace Wallee\Payment\Model\Service\Quote;
 
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Customer\Model\CustomerRegistry;
-use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Stdlib\CookieManagerInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
 use Magento\Store\Model\ScopeInterface;
-use Wallee\Payment\Api\Data\TokenInfoInterface;
-use Wallee\Payment\Api\TokenInfoRepositoryInterface;
 use Wallee\Payment\Helper\Data as Helper;
 use Wallee\Payment\Model\CustomerIdManipulationException;
 use Wallee\Payment\Model\PluginCore\QuoteTransactionPersistenceFactory;
@@ -31,8 +28,6 @@ use Wallee\PluginCore\Customer\CompanyDetails;
 use Wallee\PluginCore\Customer\Gender;
 use Wallee\PluginCore\Customer\PersonalDetails;
 use Wallee\PluginCore\LineItem\LineItemCollection;
-use Wallee\PluginCore\Token\State as CoreTokenState;
-use Wallee\PluginCore\Token\TokenizationMode;
 use Wallee\PluginCore\Transaction\CustomersPresence;
 use Wallee\PluginCore\Transaction\State as CoreState;
 use Wallee\PluginCore\Transaction\Transaction as CoreTransaction;
@@ -103,18 +98,6 @@ class TransactionService extends AbstractTransactionService
 
     /**
      *
-     * @var TokenInfoRepositoryInterface
-     */
-    private $tokenInfoRepository;
-
-    /**
-     *
-     * @var SearchCriteriaBuilder
-     */
-    private $searchCriteriaBuilder;
-
-    /**
-     *
      * @param Helper $helper
      * @param ScopeConfigInterface $scopeConfig
      * @param CustomerRegistry $customerRegistry
@@ -124,8 +107,6 @@ class TransactionService extends AbstractTransactionService
      * @param LoggerInterface $logger
      * @param CoreTransactionService $pluginCoreTransactionService
      * @param QuoteTransactionPersistenceFactory $persistenceFactory
-     * @param TokenInfoRepositoryInterface $tokenInfoRepository
-     * @param SearchCriteriaBuilder $searchCriteriaBuilder
      */
     public function __construct(
         Helper $helper,
@@ -136,9 +117,7 @@ class TransactionService extends AbstractTransactionService
         CheckoutSession $checkoutSession,
         LoggerInterface $logger,
         CoreTransactionService $pluginCoreTransactionService,
-        QuoteTransactionPersistenceFactory $persistenceFactory,
-        TokenInfoRepositoryInterface $tokenInfoRepository,
-        SearchCriteriaBuilder $searchCriteriaBuilder
+        QuoteTransactionPersistenceFactory $persistenceFactory
     ) {
         parent::__construct(
             $customerRegistry,
@@ -151,8 +130,6 @@ class TransactionService extends AbstractTransactionService
         $this->logger = $logger;
         $this->pluginCoreTransactionService = $pluginCoreTransactionService;
         $this->persistenceFactory = $persistenceFactory;
-        $this->tokenInfoRepository = $tokenInfoRepository;
-        $this->searchCriteriaBuilder = $searchCriteriaBuilder;
     }
 
     /**
@@ -560,7 +537,6 @@ class TransactionService extends AbstractTransactionService
         $context->autoConfirmationEnabled = false;
         $context->chargeRetryEnabled = false;
         $context->deviceSessionIdentifier = $this->getDeviceSessionIdentifier();
-        $this->applyOneClickTokenizationMode($context, $quote, $spaceId);
 
         $spaceViewId = $this->scopeConfig->getValue(
             'wallee_payment/general/space_view_id',
@@ -579,77 +555,6 @@ class TransactionService extends AbstractTransactionService
         }
 
         return $context;
-    }
-
-    /**
-     * Asks the portal to offer the customer's stored payment tokens (one-click payment)
-     * for this transaction, but only when the logged-in customer already owns at least
-     * one active token in this space.
-     *
-     * The payment method configuration's One-Click Payment Mode may stay DISABLED on the
-     * portal: the transaction-level tokenization mode takes precedence, so first-time
-     * buyers are never asked to store their payment details while returning customers
-     * get their saved tokens proposed directly in the payment form.
-     *
-     * @param TransactionContext $context
-     * @param Quote $quote
-     * @param int $spaceId
-     * @return void
-     */
-    private function applyOneClickTokenizationMode(TransactionContext $context, Quote $quote, int $spaceId): void
-    {
-        if ($context->tokenizationMode !== null) {
-            return;
-        }
-        if (!$this->isOneClickStoredTokensEnabled($quote->getStoreId())) {
-            return;
-        }
-        $customerId = (int) $quote->getCustomerId();
-        if ($customerId <= 0) {
-            return;
-        }
-
-        try {
-            $searchCriteria = $this->searchCriteriaBuilder
-                ->addFilter(TokenInfoInterface::SPACE_ID, $spaceId)
-                ->addFilter(TokenInfoInterface::CUSTOMER_ID, $customerId)
-                ->addFilter(TokenInfoInterface::STATE, CoreTokenState::ACTIVE->value)
-                ->setPageSize(1)
-                ->create();
-            $hasActiveToken = $this->tokenInfoRepository->getList($searchCriteria)->getTotalCount() > 0;
-        } catch (\Throwable $e) {
-            $this->logger->warning('Could not look up stored tokens for one-click payment.', [
-                'quoteId' => $quote->getId(),
-                'customerId' => $customerId,
-                'exception' => $e,
-            ]);
-            return;
-        }
-
-        if (!$hasActiveToken) {
-            return;
-        }
-
-        $context->tokenizationMode = TokenizationMode::ALLOW_ONE_CLICK_PAYMENT;
-        $this->logger->debug('Enabling one-click payment with stored tokens for quote.', [
-            'quoteId' => $quote->getId(),
-            'customerId' => $customerId,
-        ]);
-    }
-
-    /**
-     * Whether stored tokens should be offered for one-click payment in the checkout.
-     *
-     * @param int|null $storeId
-     * @return bool
-     */
-    private function isOneClickStoredTokensEnabled($storeId = null): bool
-    {
-        return $this->scopeConfig->isSetFlag(
-            'wallee_payment/checkout/one_click_stored_tokens',
-            ScopeInterface::SCOPE_STORE,
-            $storeId
-        );
     }
 
     /**
